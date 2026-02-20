@@ -1,0 +1,194 @@
+import React, { useState } from "react";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { motion } from "framer-motion";
+import { Send, FileText } from "lucide-react";
+import jsPDF from "jspdf";
+
+export default function BestelApp() {
+  const standaardArtikelen = [
+    // Luchtkanalen
+    "47850546546",
+    "Luchtkanaal 200mm",
+    "Luchtkanaal 250mm",
+    "Luchtkanaal 315mm",
+    "Flexibel kanaal 160mm",
+    "Flexibel kanaal 200mm",
+
+    // Hulpstukken
+    "Bocht 45°",
+    "Bocht 90°",
+    "T-stuk",
+    "Verloopstuk",
+    "Eindkap",
+    "Inspectieluik",
+
+    // Bevestigingsmateriaal
+    "Ophangbeugel",
+    "Beugel zwaar model",
+    "Draadstang M6",
+    "Draadstang M8",
+    "Draadstang M10",
+    "Keilbout M8",
+    "Keilbout M10",
+    "Slagplug",
+
+    // Isolatie
+    "Isolatie 13mm",
+    "Isolatie 19mm",
+    "Isolatie 25mm",
+    "Armaflex tape",
+
+    // Overig
+    "Aluminium tape",
+    "PVC tape",
+    "Kit",
+    "PUR schuim",
+    "Rooster 600x600",
+    "Plenum box"
+  ];
+
+  const [artikelen, setArtikelen] = useState(
+    standaardArtikelen.map((item) => ({ naam: item, aantal: "" }))
+  );
+
+  const [opmerking, setOpmerking] = useState("");
+  const [monteur, setMonteur] = useState("");
+
+  const handleChange = (index, value) => {
+    const updated = [...artikelen];
+    updated[index].aantal = value;
+    setArtikelen(updated);
+  };
+
+  const genereerBericht = () => {
+    const bestellijst = artikelen
+      .filter((item) => item.aantal && Number(item.aantal) > 0)
+      .map((item) => `${item.naam}: ${item.aantal}`)
+      .join("\n");
+
+    return `Bestelling van: ${monteur}\n\n${bestellijst}\n\nOpmerking:\n${opmerking}`;
+  };
+
+  const verstuurMail = () => {
+    const subject = encodeURIComponent("Bestelling Monteur");
+    const body = encodeURIComponent(genereerBericht());
+    window.location.href = `mailto:inkoop@dkc.nl?subject=${subject}&body=${body}`;
+  };
+
+  const verstuurWhatsApp = () => {
+    const bericht = encodeURIComponent(genereerBericht());
+    window.open(`https://wa.me/?text=${bericht}`, "_blank");
+  };
+
+  const genereerPDF = () => {
+    const doc = new jsPDF();
+
+    const datum = new Date().toLocaleDateString("nl-NL");
+    const bestellingen = artikelen.filter(
+      (item) => item.aantal && Number(item.aantal) > 0
+    );
+
+    let y = 20;
+
+    doc.setFontSize(16);
+    doc.text("Bestelbon Monteur", 20, y);
+
+    y += 10;
+    doc.setFontSize(11);
+    doc.text(`Datum: ${datum}`, 20, y);
+
+    y += 7;
+    doc.text(`Monteur: ${monteur}`, 20, y);
+
+    y += 10;
+    doc.setFontSize(12);
+    doc.text("Bestelde artikelen:", 20, y);
+
+    y += 8;
+    doc.setFontSize(10);
+
+    bestellingen.forEach((item) => {
+      doc.text(`- ${item.naam}: ${item.aantal}`, 25, y);
+      y += 6;
+    });
+
+    if (opmerking) {
+      y += 6;
+      doc.setFontSize(12);
+      doc.text("Opmerking:", 20, y);
+      y += 6;
+      doc.setFontSize(10);
+      doc.text(doc.splitTextToSize(opmerking, 170), 20, y);
+    }
+
+    doc.save(`Bestelling_${monteur || "monteur"}_${datum}.pdf`);
+  };
+
+  return (
+    <div className="min-h-screen bg-gray-100 p-6 grid place-items-center">
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4 }}
+        className="w-full max-w-2xl"
+      >
+        <Card className="rounded-2xl shadow-lg">
+          <CardContent className="p-6 space-y-6">
+            <h1 className="text-2xl font-bold">Bestelapp Monteurs</h1>
+
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Naam monteur</label>
+              <Input
+                placeholder="Voer naam in"
+                value={monteur}
+                onChange={(e) => setMonteur(e.target.value)}
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              {artikelen.map((item, index) => (
+                <div key={index} className="space-y-1">
+                  <label className="text-sm">{item.naam}</label>
+                  <Input
+                    type="number"
+                    min="0"
+                    placeholder="Aantal"
+                    value={item.aantal}
+                    onChange={(e) => handleChange(index, e.target.value)}
+                  />
+                </div>
+              ))}
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Opmerking</label>
+              <Textarea
+                placeholder="Eventuele toelichting"
+                value={opmerking}
+                onChange={(e) => setOpmerking(e.target.value)}
+              />
+            </div>
+
+            <div className="flex flex-col gap-3 pt-4">
+              <Button onClick={genereerPDF} variant="outline" className="w-full rounded-2xl">
+                <FileText className="w-4 h-4 mr-2" /> Download PDF
+              </Button>
+
+              <div className="flex gap-4">
+                <Button onClick={verstuurMail} className="flex-1 rounded-2xl">
+                  <Send className="w-4 h-4 mr-2" /> Verstuur via Mail
+                </Button>
+                <Button onClick={verstuurWhatsApp} variant="secondary" className="flex-1 rounded-2xl">
+                  <Send className="w-4 h-4 mr-2" /> Verstuur via WhatsApp
+                </Button>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </motion.div>
+    </div>
+  );
+}
